@@ -13,7 +13,7 @@ export function MatchList({ matches, showFollowingOnly }: MatchListProps) {
 
   if (!grouped.length) {
     return (
-      <div className="rounded-2xl border border-dashed border-border/60 bg-[#0f0f0f] p-6 text-center text-sm text-muted-foreground">
+      <div className="rounded-3xl border border-dashed border-white/10 bg-[#080b18] p-8 text-center text-sm text-white/60">
         No matches for this selection yet. Pull to refresh later today.
       </div>
     );

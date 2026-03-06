@@ -18,12 +18,12 @@ export function LeagueGroup({ group }: LeagueGroupProps) {
     <div className="space-y-3">
       <button
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between rounded-2xl bg-[#111]/90 px-4 py-3 text-left text-sm font-semibold"
+        className="flex w-full items-center justify-between rounded-3xl border border-white/5 bg-[#0b1022]/70 px-4 py-3 text-left text-sm font-semibold text-white"
       >
         <div className="flex items-center gap-3">
           {group.league.flag && (
-            <span className="relative h-5 w-5 overflow-hidden rounded-full">
-              <Image src={group.league.flag} alt={group.league.name} fill sizes="20px" />
+            <span className="relative h-6 w-6 overflow-hidden rounded-full border border-white/10">
+              <Image src={group.league.flag} alt={group.league.name} fill sizes="24px" />
             </span>
           )}
           <span>{group.league.name}</span>

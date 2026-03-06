@@ -1,6 +1,6 @@
 # FutBoxd
 
-A high-contrast, FutMob-inspired football companion built with Next.js (App Router), TypeScript, Tailwind v4, shadcn/ui, and TanStack Query. FutBoxd consumes the API-Football (API-Sports) data source via a server-side wrapper that caches responses (stale-while-revalidate) to stay inside the free-tier quota.
+A high-contrast, FotMob-inspired football companion built with Next.js (App Router), TypeScript, Tailwind v4, shadcn/ui, and TanStack Query. FutBoxd now pulls daily fixtures from TheSportsDB (basic tier) and hydrates deep match details (events, lineups, stats) via the API-Football endpoint on RapidAPI, with server-side caching to stay inside both quotas.
 
 
 ## Stack
@@ -8,14 +8,14 @@ A high-contrast, FutMob-inspired football companion built with Next.js (App Rout
 - Next.js 15 App Router + TypeScript
 - Tailwind CSS v4 + shadcn/ui components + Lucide icons
 - TanStack Query for client caching / SWR-style data hydration
-- API-Football wrapper with automatic fallback fixtures for local development
+- TheSportsDB + RapidAPI (API-Football) wrappers with automatic fallback fixtures for local development
 - Next/Image optimization for remote team badges
 
 ## Getting Started
 
 ```bash
 npm install
-cp .env.example .env.local   # add APIFOOTBALL_API_KEY
+cp .env.example .env.local   # add THESPORTSDB_API_KEY + RAPIDAPI_* values
 npm run dev
 ```
 
@@ -25,11 +25,14 @@ The local dev server runs on [http://localhost:3000](http://localhost:3000).
 
 | Name | Description |
 | ---- | ----------- |
-| `APIFOOTBALL_API_KEY` | API-Sports key used by the server-side routes under `/api/matches`. Leave blank during development to use bundled sample data. |
+| `THESPORTSDB_API_KEY` | TheSportsDB key used for the primary fixtures feed under `/api/matches`. Leave blank during development to use bundled sample data. |
+| `RAPIDAPI_KEY` | RapidAPI key scoped to `api-football-v1.p.rapidapi.com`, powering the match-detail route (`/api/matches/[id]`). |
+| `RAPIDAPI_HOST` | Optional override for the RapidAPI host (defaults to `api-football-v1.p.rapidapi.com`). |
 
 ## Architecture
 
-- `/app/api/matches` + `/app/api/matches/[id]` call API-Football on the server, apply `unstable_cache`, and fall back to curated sample fixtures when the key is missing.
+- `/app/api/matches` calls TheSportsDB (date-filtered) on the server, applies `unstable_cache`, and falls back to curated sample fixtures when the key is missing.
+- `/app/api/matches/[id]` calls RapidAPI's API-Football endpoint for deep match data (events, lineups, stats) and falls back to the cached fixtures when the RapidAPI key is missing.
 - `QueryProvider` wraps the app to enable TanStack Query; client screens use SWR-friendly caching for match feeds.
 - `DateStrip`, `FollowingToggle`, and `BottomNav` mirror the FotMob UX with a strict dark palette (#000 background / #1a1a1a cards).
 - The match detail route (`/match/[id]`) renders the scoreboard, secondary tabs (Facts, Commentary, Lineup, Table, Stats), and a center-aligned timeline with icons for goals, cards, subs, and VAR events.

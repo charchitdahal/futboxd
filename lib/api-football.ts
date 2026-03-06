@@ -2,8 +2,34 @@ import { unstable_cache } from "next/cache";
 import { MatchDetail, MatchEvent, TeamInfo } from "@/types/match";
 import { sampleMatches } from "@/data/sample-fixtures";
 
-const API_BASE = "https://v3.football.api-sports.io";
+const SPORTSDB_BASE = "https://www.thesportsdb.com/api/v1/json";
+const RAPIDAPI_BASE = "https://api-football-v1.p.rapidapi.com/v3";
 const CACHE_TTL = 60 * 10; // 10 minutes
+
+interface SportsDbResponse {
+  events: SportsDbEvent[] | null;
+}
+
+interface SportsDbEvent {
+  idEvent: string;
+  dateEvent?: string | null;
+  strTimestamp?: string | null;
+  strTime?: string | null;
+  strStatus?: string | null;
+  strLeague?: string | null;
+  strCountry?: string | null;
+  idLeague?: string | null;
+  idHomeTeam?: string | null;
+  idAwayTeam?: string | null;
+  strHomeTeam?: string | null;
+  strAwayTeam?: string | null;
+  strHomeTeamBadge?: string | null;
+  strAwayTeamBadge?: string | null;
+  intHomeScore?: string | null;
+  intAwayScore?: string | null;
+  strSeason?: string | null;
+  strVenue?: string | null;
+}
 
 interface ApiResponse<T> {
   response: T[];
@@ -41,18 +67,41 @@ interface ApiEvent {
   team?: { id?: number };
 }
 
-async function fetchFromApiFootball<T>(endpoint: string, search: Record<string, string>): Promise<ApiResponse<T> | null> {
-  const apiKey = process.env.APIFOOTBALL_API_KEY;
+async function fetchFromSportsDb<T>(endpoint: string, search: Record<string, string>): Promise<T | null> {
+  const apiKey = process.env.THESPORTSDB_API_KEY;
   if (!apiKey) {
     return null;
   }
 
-  const url = new URL(`${API_BASE}/${endpoint}`);
+  const url = new URL(`${SPORTSDB_BASE}/${apiKey}/${endpoint}`);
+  Object.entries(search).forEach(([key, value]) => url.searchParams.set(key, value));
+
+  const response = await fetch(url, {
+    next: { revalidate: CACHE_TTL },
+  });
+
+  if (!response.ok) {
+    throw new Error(`TheSportsDB error (${response.status})`);
+  }
+
+  return (await response.json()) as T;
+}
+
+async function fetchRapidApiFixture<T>(endpoint: string, search: Record<string, string>): Promise<ApiResponse<T> | null> {
+  const apiKey = process.env.RAPIDAPI_KEY;
+  const rapidHost = process.env.RAPIDAPI_HOST || "api-football-v1.p.rapidapi.com";
+
+  if (!apiKey) {
+    return null;
+  }
+
+  const url = new URL(`${RAPIDAPI_BASE}/${endpoint}`);
   Object.entries(search).forEach(([key, value]) => url.searchParams.set(key, value));
 
   const response = await fetch(url, {
     headers: {
-      "x-apisports-key": apiKey,
+      "x-rapidapi-key": apiKey,
+      "x-rapidapi-host": rapidHost,
     },
     next: {
       revalidate: CACHE_TTL,
@@ -60,35 +109,62 @@ async function fetchFromApiFootball<T>(endpoint: string, search: Record<string, 
   });
 
   if (!response.ok) {
-    throw new Error(`API-Football error (${response.status})`);
+    throw new Error(`RapidAPI fixtures error (${response.status})`);
   }
 
   return (await response.json()) as ApiResponse<T>;
 }
 
-function mapFixturesResponse(payload?: ApiResponse<ApiFixture> | null): MatchDetail[] {
-  if (!payload?.response) return [];
+function mapSportsDbEvents(events?: SportsDbEvent[] | null): MatchDetail[] {
+  if (!events) return [];
 
-  return payload.response.map((item) => ({
-    id: item.fixture.id,
-    league: {
-      id: item.league.id,
-      name: [item.league.country, item.league.name].filter(Boolean).join(" - ") || "League",
-      country: item.league.country,
-      flag: item.league.flag,
-    },
-    fixture: {
-      date: item.fixture.date,
-      statusShort: item.fixture.status.short,
-      statusElapsed: item.fixture.status.elapsed,
-    },
-    teams: item.teams,
-    goals: item.goals,
-  }));
+  return events.map((event) => {
+    const homeScore = event.intHomeScore !== null && event.intHomeScore !== undefined ? Number(event.intHomeScore) : null;
+    const awayScore = event.intAwayScore !== null && event.intAwayScore !== undefined ? Number(event.intAwayScore) : null;
+
+    const statusShort = inferStatus(event.strStatus, homeScore, awayScore);
+    const fixtureDate = event.dateEvent || event.strTimestamp || new Date().toISOString();
+
+    return {
+      id: Number(event.idEvent) || Number(event.idEvent?.replace(/^\D+/g, "")) || Date.parse(fixtureDate),
+      league: {
+        id: Number(event.idLeague) || 0,
+        name: event.strLeague || "League",
+        country: event.strCountry || "International",
+      },
+      fixture: {
+        date: fixtureDate,
+        statusShort,
+        statusElapsed: null,
+      },
+      teams: {
+        home: {
+          id: Number(event.idHomeTeam) || 0,
+          name: event.strHomeTeam || "Home",
+          logo: event.strHomeTeamBadge || undefined,
+        },
+        away: {
+          id: Number(event.idAwayTeam) || 0,
+          name: event.strAwayTeam || "Away",
+          logo: event.strAwayTeamBadge || undefined,
+        },
+      },
+      goals: {
+        home: homeScore,
+        away: awayScore,
+      },
+    } as MatchDetail;
+  });
+}
+
+function inferStatus(status?: string | null, homeScore?: number | null, awayScore?: number | null) {
+  if (status && status.trim().length) return status.trim();
+  if (homeScore !== null || awayScore !== null) return "FT";
+  return "NS";
 }
 
 function buildTimeline(payload?: ApiResponse<ApiFixture> | null): MatchDetail | null {
-  const base = mapFixturesResponse(payload)?.[0];
+  const base = mapRapidFixtures(payload)?.[0];
   if (!base) return null;
 
   const events: MatchEvent[] = payload?.response?.[0]?.events?.map((event, index) => ({
@@ -116,41 +192,59 @@ function buildTimeline(payload?: ApiResponse<ApiFixture> | null): MatchDetail | 
   };
 }
 
-const cachedFixtures = unstable_cache(
+function mapRapidFixtures(payload?: ApiResponse<ApiFixture> | null): MatchDetail[] {
+  if (!payload?.response) return [];
+
+  return payload.response.map((item) => ({
+    id: item.fixture.id,
+    league: {
+      id: item.league.id,
+      name: [item.league.country, item.league.name].filter(Boolean).join(" - ") || "League",
+      country: item.league.country,
+      flag: item.league.flag,
+    },
+    fixture: {
+      date: item.fixture.date,
+      statusShort: item.fixture.status.short,
+      statusElapsed: item.fixture.status.elapsed,
+    },
+    teams: item.teams,
+    goals: item.goals,
+  }));
+}
+
+const cachedSportsDbFixtures = unstable_cache(
   async (date: string) => {
     try {
-      const payload = await fetchFromApiFootball<ApiFixture>("fixtures", { date });
-      if (!payload) {
-        return sampleMatches;
-      }
-      const matches = mapFixturesResponse(payload);
+      const payload = await fetchFromSportsDb<SportsDbResponse>("eventsday.php", { d: date, s: "Soccer" });
+      const matches = mapSportsDbEvents(payload?.events);
       return matches.length ? matches : sampleMatches;
     } catch (error) {
-      console.error("API-Football fixtures error", error);
+      console.error("TheSportsDB fixtures error", error);
       return sampleMatches;
     }
   },
-  ["fixtures"],
+  ["sportsdb-fixtures"],
   {
     revalidate: CACHE_TTL,
     tags: ["fixtures"],
   }
 );
 
-const cachedFixtureDetail = unstable_cache(
+const cachedRapidFixture = unstable_cache(
   async (fixtureId: string) => {
     try {
-      const payload = await fetchFromApiFootball<ApiFixture>("fixtures", { id: fixtureId });
+      const payload = await fetchRapidApiFixture<ApiFixture>("fixtures", { id: fixtureId });
       if (!payload) {
-        return sampleMatches.find((match) => `${match.id}` === fixtureId);
+        return sampleMatches.find((match) => `${match.id}` === fixtureId) ?? sampleMatches[0];
       }
       return buildTimeline(payload) ?? sampleMatches[0];
     } catch (error) {
-      console.error("API-Football fixture error", error);
+      console.error("RapidAPI fixture error", error);
       return sampleMatches.find((match) => `${match.id}` === fixtureId) ?? sampleMatches[0];
     }
   },
-  ["fixture-detail"],
+  ["rapid-fixture-detail"],
   {
     revalidate: CACHE_TTL,
     tags: ["fixture-detail"],
@@ -158,9 +252,9 @@ const cachedFixtureDetail = unstable_cache(
 );
 
 export async function getFixtures(date: string) {
-  return cachedFixtures(date);
+  return cachedSportsDbFixtures(date);
 }
 
 export async function getFixtureDetail(id: string) {
-  return cachedFixtureDetail(id);
+  return cachedRapidFixture(id);
 }

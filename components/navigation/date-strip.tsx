@@ -11,13 +11,13 @@ interface DateStripProps {
   onToggleLive: (value: boolean) => void;
 }
 
-const DAY_COUNT = 7;
+const DAY_COUNT = 9;
 
 export function DateStrip({ selectedDate, onSelect, liveOnly, onToggleLive }: DateStripProps) {
   const days = useMemo(() => {
     const base = new Date();
     const start = new Date(base);
-    start.setDate(base.getDate() - 3);
+    start.setDate(base.getDate() - 4);
     return Array.from({ length: DAY_COUNT }, (_, index) => {
       const day = new Date(start);
       day.setDate(start.getDate() + index);
@@ -31,23 +31,25 @@ export function DateStrip({ selectedDate, onSelect, liveOnly, onToggleLive }: Da
   }, []);
 
   return (
-    <div className="flex w-full flex-col gap-3 rounded-2xl bg-card/80 p-4">
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <div className="inline-flex items-center gap-2 font-medium text-foreground">
-          <Calendar className="h-4 w-4" />
-          Match Days
+    <section className="rounded-3xl border border-white/5 bg-[#0b0f1f]/90 p-5 shadow-[0_15px_35px_rgba(5,7,22,0.45)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-white/70">
+        <div className="inline-flex items-center gap-2 font-medium text-white">
+          <Calendar className="h-4 w-4" /> Match Days
         </div>
         <button
+          type="button"
           onClick={() => onToggleLive(!liveOnly)}
           className={cn(
-            "inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs uppercase tracking-wide transition",
-            liveOnly ? "bg-primary/10 text-primary" : "text-muted-foreground"
+            "inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.3em] transition",
+            liveOnly
+              ? "border-white/40 bg-white/15 text-white"
+              : "border-white/10 bg-transparent text-white/60 hover:border-white/30 hover:text-white"
           )}
         >
-          <Radio className="h-3.5 w-3.5" /> Live
+          <Radio className={cn("h-3.5 w-3.5", liveOnly ? "text-white" : "text-white/60")} /> Live
         </button>
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
         {days.map((day) => {
           const isActive = selectedDate === day.value;
           return (
@@ -55,18 +57,19 @@ export function DateStrip({ selectedDate, onSelect, liveOnly, onToggleLive }: Da
               key={day.value}
               onClick={() => onSelect(day.value)}
               className={cn(
-                "min-w-[86px] rounded-2xl border border-transparent bg-[#111] px-4 py-2 text-left transition",
-                isActive && "border-primary/60 bg-primary/10 text-primary",
-                day.isToday && !isActive && "border-border/40"
+                "min-w-[92px] rounded-2xl border px-4 py-3 text-left transition-all",
+                isActive
+                  ? "border-transparent bg-gradient-to-br from-[#5f2eea] via-[#4b6bff] to-[#18e0c0] text-white shadow-[0_15px_35px_rgba(18,20,50,0.45)]"
+                  : "border-white/5 bg-white/5 text-white/80 hover:border-white/25"
               )}
             >
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">{day.label}</p>
-              <p className="text-base font-semibold">{day.dateLabel}</p>
-              {day.isToday && <span className="text-[11px] text-primary">Today</span>}
+              <p className="text-xs uppercase tracking-[0.3em] text-white/70">{day.label}</p>
+              <p className="text-base font-semibold text-white">{day.dateLabel}</p>
+              {day.isToday && <span className="text-[11px] text-white/80">Today</span>}
             </button>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

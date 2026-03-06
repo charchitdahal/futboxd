@@ -17,45 +17,52 @@ export default async function MatchDetailPage({ params }: MatchDetailPageProps) 
   }
 
   return (
-    <div className="space-y-6 pb-20">
-      <Link href="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-white">
+    <div className="space-y-8 pb-20">
+      <Link href="/" className="inline-flex items-center gap-2 text-sm text-white/70 hover:text-white">
         <ChevronLeft className="h-4 w-4" /> Back to matches
       </Link>
 
-      <div className="rounded-3xl bg-[#111] p-6">
-        <p className="text-xs uppercase tracking-[0.35em] text-muted-foreground">{match.league.name}</p>
-        <div className="mt-6 grid grid-cols-3 items-center gap-4 text-center text-white">
-          <TeamScoreCard
-            name={match.teams.home.name}
-            logo={match.teams.home.logo}
-            score={match.goals.home}
-          />
-          <div>
-            <p className="text-sm uppercase tracking-[0.3em] text-muted-foreground">{match.fixture.statusShort}</p>
-            <p className="text-4xl font-black text-white">
-              {match.goals.home ?? "-"} : {match.goals.away ?? "-"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {new Date(match.fixture.date).toLocaleString("en", {
-                weekday: "short",
-                hour: "numeric",
-                minute: "2-digit",
-              })}
-            </p>
+      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#5f2eea] via-[#4b6bff] to-[#18e0c0] p-1 shadow-[0_25px_65px_rgba(18,20,50,0.35)]">
+        <div className="rounded-[calc(1.5rem-4px)] bg-black/20 p-6 text-white">
+          <p className="text-xs uppercase tracking-[0.35em] text-white/70">{match.league.name}</p>
+          <div className="mt-6 grid gap-6 text-center text-white lg:grid-cols-[1fr_auto_1fr]">
+            <TeamScoreCard
+              align="left"
+              name={match.teams.home.name}
+              logo={match.teams.home.logo}
+              score={match.goals.home}
+            />
+            <div>
+              <p className="text-xs uppercase tracking-[0.35em] text-white/70">{match.fixture.statusShort}</p>
+              <p className="text-5xl font-black leading-tight">
+                {match.goals.home ?? "-"} : {match.goals.away ?? "-"}
+              </p>
+              <p className="text-sm text-white/80">
+                {new Date(match.fixture.date).toLocaleString("en", {
+                  weekday: "short",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </p>
+            </div>
+            <TeamScoreCard
+              align="right"
+              name={match.teams.away.name}
+              logo={match.teams.away.logo}
+              score={match.goals.away}
+            />
           </div>
-          <TeamScoreCard
-            name={match.teams.away.name}
-            logo={match.teams.away.logo}
-            score={match.goals.away}
-            align="right"
-          />
         </div>
-      </div>
+      </section>
 
       <Tabs defaultValue="facts" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-5 bg-[#111]">
+        <TabsList className="grid w-full grid-cols-5 rounded-2xl border border-white/5 bg-[#0b1022]/80 p-1">
           {tabItems.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="data-[state=active]:bg-primary/20">
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              className="rounded-xl text-xs font-semibold uppercase tracking-[0.25em] text-white/60 data-[state=active]:bg-white/10 data-[state=active]:text-white"
+            >
               {tab.label}
             </TabsTrigger>
           ))}
@@ -87,25 +94,25 @@ interface TeamScoreCardProps {
   name: string;
   logo?: string | null;
   score: number | null;
-  align?: "left" | "right";
+  align: "left" | "right";
 }
 
-function TeamScoreCard({ name, logo, score, align = "left" }: TeamScoreCardProps) {
+function TeamScoreCard({ name, logo, score, align }: TeamScoreCardProps) {
   return (
     <div className={align === "right" ? "ml-auto text-right" : "mr-auto text-left"}>
-      <div className="relative mx-auto h-16 w-16 overflow-hidden rounded-full bg-[#1f1f1f]">
-        {logo && <Image src={logo} alt={name} fill sizes="64px" className="object-cover" />}
+      <div className="relative mx-auto h-20 w-20 overflow-hidden rounded-3xl bg-white/10">
+        {logo && <Image src={logo} alt={name} fill sizes="80px" className="object-cover" />}
       </div>
-      <p className="mt-3 text-xs uppercase tracking-[0.2em] text-muted-foreground">{align === "right" ? "Away" : "Home"}</p>
-      <p className="text-xl font-bold text-white">{name}</p>
-      <p className="text-3xl font-black text-primary">{score ?? "-"}</p>
+      <p className="mt-3 text-xs uppercase tracking-[0.3em] text-white/70">{align === "right" ? "Away" : "Home"}</p>
+      <p className="text-2xl font-bold text-white">{name}</p>
+      <p className="text-4xl font-black text-white/90">{score ?? "-"}</p>
     </div>
   );
 }
 
 function PlaceholderBlock({ title }: { title: string }) {
   return (
-    <div className="rounded-3xl border border-dashed border-border/60 bg-[#0f0f0f] p-10 text-center text-sm text-muted-foreground">
+    <div className="rounded-3xl border border-dashed border-white/10 bg-[#080b18] p-10 text-center text-sm text-white/60">
       {title} view coming next.
     </div>
   );
